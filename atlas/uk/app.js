@@ -113,8 +113,7 @@ const personalText = (text) =>
 const placeDate = (r) =>
   r.start.replaceAll("-", ".") +
   (r.start === r.end ? "" : " – " + r.end.replaceAll("-", "."));
-const years = () =>
-  [...new Set(trips.map((r) => r.start.slice(0, 4)))].reverse();
+const years = () => [...new Set(trips.map((r) => r.start.slice(0, 4)))];
 const color = (p) => types[p.type][3];
 const glyph = (p) => types[p.type][2];
 const btn = (act, ic, label, cls = "") =>
@@ -128,9 +127,9 @@ const opts = (items, value) =>
     .join("");
 const regOpts = () => Object.entries(regions).map(([k, v]) => [k, v[1]]);
 const catOpts = () => types.map((a, i) => [i, tr(a)]);
-const yrOpts = () => [
+const yrOpts = (orderedYears = years().reverse()) => [
   ["", t("全部年份", "All years")],
-  ...years().map((v) => [v, v]),
+  ...orderedYears.map((v) => [v, v]),
 ];
 const dropdown = (id, ic, items, v) =>
   `<label class="select">${ic ? icon(ic, 16) : ""}<span>${esc(items.find((a) => a[0] == v)?.[1])}</span>${icon("chevron-down", 14)}<select aria-label="${esc(items[0][1])}" id="${id}">${opts(items, v)}</select></label>`;
@@ -698,7 +697,7 @@ function pages() {
   };
   $("#page").innerHTML =
     `<div class="wrap"><div class="eyebrow">UNITED KINGDOM</div><div class="pagehead"><h1>${tr(titles[view])}</h1>
- ${view === "wish" ? `<button data-action="add" class="primary">${icon("plus")}${t("添加地点", "Add a place")}</button>` : view === "journal" ? dropdown("journalYear", "calendar-days", yrOpts(), journalYear) : ""}</div><div id="content"></div></div>`;
+ ${view === "wish" ? `<button data-action="add" class="primary">${icon("plus")}${t("添加地点", "Add a place")}</button>` : view === "journal" ? dropdown("journalYear", "calendar-days", yrOpts(years()), journalYear) : ""}</div><div id="content"></div></div>`;
   if (view === "journal") {
     $("#journalYear").onchange = (e) => {
       journalYear = e.target.value;
@@ -707,7 +706,7 @@ function pages() {
     $("#content").innerHTML = years()
       .filter((y) => !journalYear || journalYear === y)
       .map((y) => {
-        const group = trips.filter((r) => r.start.startsWith(y)).reverse();
+        const group = trips.filter((r) => r.start.startsWith(y));
         return `<section class="year"><h2>${y}<small>${group.length} ${t("次旅行", "trips")}</small></h2><div>${group
           .map((r) => {
             const cover = byId(r.places.find((i) => CREDITS[i]) || r.places[0]);
@@ -742,7 +741,6 @@ function pages() {
 }
 function stats() {
   const counts = years()
-    .reverse()
     .map((y) => {
       const group = trips.filter((r) => r.start.startsWith(y));
       const seen = new Set(
