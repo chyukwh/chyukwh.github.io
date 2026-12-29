@@ -33,7 +33,10 @@ for (const [id, [src, author, license, url]] of Object.entries(credits)) {
       license &&
       url.startsWith("https://"),
   );
-  assert.ok(existsSync(new URL("assets/" + id + ".webp", import.meta.url)));
+  for (const prefix of ["", "full-"])
+    assert.ok(
+      existsSync(new URL("assets/" + prefix + id + ".webp", import.meta.url)),
+    );
 }
 assert.equal(rubric.length, 9);
 for (const group of rubric)

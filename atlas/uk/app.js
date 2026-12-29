@@ -49,7 +49,7 @@ const priority = [
   ["中", "Medium"],
   ["低", "Low"],
 ];
-const picks = [34, 43, 26, 2, 15, 19, 46, 42, 30, 16, 9, 13, 22, 37, 6, 48, 45];
+const picks = [19, 43, 26, 34, 15, 46, 2, 42, 30, 16, 9, 13, 22, 37, 6, 48, 45];
 let places,
   trips,
   filtered,
@@ -171,7 +171,9 @@ function filter() {
           latest(b).localeCompare(latest(a)),
   );
 }
+const globe = `<svg viewBox="0 0 40 40" width="34" height="34" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><g transform="rotate(28 20 20)"><circle cx="20" cy="20" r="18"/><ellipse cx="20" cy="20" rx="9" ry="18"/><path d="M2 20h36M5 10q15 7 30 0M5 30q15-7 30 0"/></g></svg>`;
 function header() {
+  document.body.classList.toggle("atlas", view === "map");
   document.documentElement.lang = t("zh-CN", "en");
   document.title = "United Kingdom · Travel Atlas";
   const tabs = [
@@ -181,22 +183,61 @@ function header() {
     ["wish", "bookmark", "愿望清单", "Wishlist"],
   ];
   $("header").innerHTML =
-    `<button class="brand" data-action="home"><img src="assets/compass.svg" alt="">Travel Atlas</button>
+    `<button class="brand" data-action="home">${globe}Travel Atlas</button>
  <nav>${tabs.map(([id, ic, a, b]) => `<button data-view="${id}" aria-pressed="${id === view}">${icon(ic)}${t(a, b)}</button>`).join("")}</nav>
- <div class="end"><button data-action="lang" class="lang" aria-label="${t("切换至英文", "Switch to Chinese")}">${icon("globe", 17)}${t("EN", "ZH")}</button><i></i>${btn("settings", "settings", t("档案设置与备份", "Settings & backups"))}</div>`;
+ <div class="end">${view === "map" ? btn("browse", "search", t("搜索目的地", "Search places")) : ""}<button data-action="lang" class="lang" aria-label="${t("切换至英文", "Switch to Chinese")}">${icon("globe", 17)}${t("EN", "ZH")}</button><i></i>${btn("settings", "settings", t("档案设置与备份", "Settings & backups"))}</div>`;
+}
+function toggleBrowse(open) {
+  $("#browse").hidden = !open;
+  $("#intro").hidden = open;
+  document.body.classList.remove("wide");
+  if (open) $(".search input").focus({ preventScroll: true });
+  else if (view === "map")
+    requestAnimationFrame(() => {
+      map.invalidateSize();
+      markers();
+    });
+}
+function cover(p) {
+  const file = CREDITS[p.id] ? "full-" + p.id : "relief";
+  return `assets/${file}.webp`;
+}
+const currentVisit = (p) =>
+  visits(p.id).find((r) => view === "map" && r.start.startsWith(year)) ||
+  visits(p.id)[0];
+const summary = (p, r) =>
+  p.note
+    ? tr(p.note)
+    : r.places.length > 1
+      ? r.places.map((id) => title(byId(id))).join(" · ")
+      : loc(p) + " · " + tr(types[p.type]);
+const isFiltered = () => Boolean(q || year || type || region || tag);
+function arrows(kind) {
+  return `<div class="arrows"><button data-${kind}="-1" aria-label="${t("上一站", "Previous")}">${icon("arrow-left", 21)}</button><button data-${kind}="1" aria-label="${t("下一站", "Next")}">${icon("arrow-right", 21)}</button></div>`;
+}
+function feature() {
+  const p = filtered.find((p) => p.id == selected) || filtered[0];
+  selected = p?.id || "";
+  const r = p && currentVisit(p);
+  const range = years();
+  $("#intro").innerHTML = `
+ <div class="over"><i></i> 01 &nbsp; / &nbsp; ${range[0]} — ${range.at(-1)}</div>
+ <h1>United <br>Kingdom<span>.</span></h1>
+ <div class="metrics"><button data-action="browse">${places.length} ${t("个目的地", "places")}</button><em>/</em><button data-view="journal">${trips.length} ${t("次旅行", "trips")}</button><em>/</em><button data-action="filter">${new Set(places.map((p) => p.region)).size} ${t("个地区", "nations")}</button></div>
+ <div id="story">${
+   p
+     ? `<div class="step"><span>${t("旅行手记", "JOURNAL")} &nbsp; / &nbsp; ${placeDate(r)}</span>${filtered.length > 1 ? arrows("step") : ""}</div>
+ <button class="photo" data-place="${p.id}"><img src="${cover(p)}" alt=""><strong>${title(p)}</strong><span>↗</span></button>
+ <p>${summary(p, r)}</p>`
+     : `<p>${t("没有符合条件的目的地", "No matching destinations")}</p>`
+ }</div>
+ <div class="quick"><button data-action="browse">${icon("list", 16)}${isFiltered() ? t("筛选结果", "Matches") + " · " + filtered.length : t("全部目的地", "All places")}</button>
+ ${isFiltered() ? `<button data-action="reset">${t("清除筛选", "Clear filters")}${icon("x", 14)}</button>` : ""}
+ <button data-action="filter">${icon("sliders-horizontal", 15)}${t("筛选", "Filters")}</button></div>`;
 }
 function sidebar() {
-  $("#intro").innerHTML =
-    `<div class="art"></div><div class="eyebrow">${t("旅行足迹", "TRAVEL ATLAS · UK")}</div><h1>United Kingdom</h1>
- <div class="metrics">${[
-   [places.length, "目的地", "Places"],
-   [trips.length, "次旅行", "Trips"],
-   [new Set(places.map((p) => p.region)).size, "个地区", "Nations"],
- ]
-   .map(([n, a, b]) => `<div><b>${n}</b>${t(a, b)}</div>`)
-   .join("")}</div>`;
   $("#tools").innerHTML =
-    `<div class="search">${icon("search", 19)}<input type="search" aria-label="${t("搜索", "Search")}" placeholder="${t("搜索地点、地区或标签…", "Search places, regions, tags…")}" value="${esc(q)}">${btn("filter", "sliders-horizontal", t("筛选", "Filter"), region || tag || type || year ? "active" : "")}</div>
+    `<div class="browsetop"><h2>${t("地点索引", "Place index")}</h2>${btn("dismiss", "x", t("返回地图", "Back to map"))}</div><div class="search">${icon("search", 19)}<input type="search" aria-label="${t("搜索", "Search")}" placeholder="${t("搜索地点、地区或标签…", "Search places, regions, tags…")}" value="${esc(q)}">${btn("filter", "sliders-horizontal", t("筛选", "Filter"), region || tag || type || year ? "active" : "")}</div>
  <div class="sub"><strong>${t("目的地", "Places")} <small id="num"></small></strong>${dropdown(
    "sort",
    "arrow-up-down",
@@ -226,11 +267,14 @@ function row(p) {
 }
 function update(fit = false) {
   filter();
+  feature();
   $("#num").textContent = filtered.length;
   $("#rows").innerHTML =
     filtered.map(row).join("") ||
     `<div class="empty">${t("没有符合条件的地点", "No matches")}<br><button class="link" data-action="reset">${t("清除筛选", "Clear filters")}</button></div>`;
   $("#rows").scrollTop = 0;
+  const clear = $("#filters [data-action=reset]");
+  if (clear) clear.hidden = !isFiltered();
   if (fit) fitPlaces(filtered);
   markers();
 }
@@ -273,13 +317,31 @@ const relief = L.imageOverlay("assets/relief.webp", [
 ]).addTo(map);
 const pins = L.layerGroup().addTo(map),
   labels = L.layerGroup().addTo(map);
-const homeBounds = [
-  [49.55, -8.85],
-  [57.94, 1.3],
-];
+// Reserve the left side of the desktop map for the journal cover or the index.
+function padding() {
+  const w = map.getSize().x;
+  return window.innerWidth > 800 && !document.body.classList.contains("wide")
+    ? Math.max(320, w * 0.31)
+    : 0;
+}
+function frame(bounds, zoom, margin) {
+  map.fitBounds(bounds, {
+    maxZoom: zoom,
+    paddingTopLeft: [padding() + margin, margin],
+    paddingBottomRight: [margin, margin],
+    animate: false,
+  });
+}
 function home() {
   map.setMinZoom(2);
-  map.fitBounds(homeBounds, { padding: [12, 12], animate: false });
+  frame(
+    [
+      [49.5, -9.3],
+      [58.35, 1.9],
+    ],
+    9,
+    12,
+  );
   map.setMinZoom(
     Math.max(map.getBoundsZoom(relief.getBounds(), true), map.getZoom() - 0.86),
   );
@@ -290,10 +352,17 @@ function fitPlaces(data) {
     home();
     return;
   }
-  map.fitBounds(
+  frame(
     data.map((p) => p.point),
-    { maxZoom: 8.7, padding: [55, 70], animate: false },
+    8.7,
+    48,
   );
+}
+function focusPlace(p, z = map.getZoom()) {
+  const offset = L.point(padding() / 2, 0);
+  map.setView(map.unproject(map.project(p.point, z).subtract(offset), z), z, {
+    animate: false,
+  });
 }
 function mapUI() {
   $("#filters").innerHTML =
@@ -304,9 +373,7 @@ function mapUI() {
       region,
     ) +
     dropdown("year", "calendar-days", yrOpts(), year) +
-    (tag || year || type || region
-      ? btn("reset", "x", t("清除筛选", "Clear filters"))
-      : "");
+    btn("reset", "x", t("清除筛选", "Clear filters"));
   $("#year").onchange = (e) => {
     year = e.target.value;
     applyFilters();
@@ -316,14 +383,8 @@ function mapUI() {
     applyFilters();
   };
   $("#controls").innerHTML =
-    `<button data-action="center" class="north" title="${t("返回全图", "Recenter")}">N<svg viewBox="0 0 26 34" width="25" height="32"><path fill="#274c47" d="M13 1 2 32 13 25Z"/><path stroke="#274c47" stroke-width="1.3" fill="#fff" d="M13 3 24 32 13 25Z"/></svg></button>
- <div class="zoom">${btn("expand", document.body.classList.contains("wide") ? "minimize" : "maximize", t("切换大地图", "Expand / restore"))}${btn("center", "locate", t("返回全图", "Recenter"))}<div>${btn("in", "plus", t("放大", "Zoom in"))}${btn("out", "minus", t("缩小", "Zoom out"))}</div></div>`;
-  $("#key").innerHTML = types
-    .map(
-      (a, i) =>
-        `<button data-type="${i}" class="${type !== "" && +type !== i ? "dim" : ""}"><i style="background:${a[3]}"></i>${t(["海岸", "山地", "城市", "乡村", "自然", "历史", "徒步", "体验"][i], ["Coast", "Peaks", "City", "Village", "Nature", "History", "Trail", "Activity"][i])}</button>`,
-    )
-    .join("");
+    `<button data-action="center" class="north" title="${t("返回全图", "Recenter")}">N<svg viewBox="0 0 30 48" width="26"><path fill="currentColor" d="M15 0 9 24 15 20Z M15 48 21 24 15 28Z"/><path stroke="currentColor" fill="none" d="M15 1 21 24 15 47 9 24Z"/></svg></button>
+ <div class="zoom">${btn("expand", document.body.classList.contains("wide") ? "minimize" : "maximize", t("切换大地图", "Expand / restore"))}${btn("center", "locate", t("返回全图", "Recenter"))}${btn("in", "plus", t("放大", "Zoom in"))}${btn("out", "minus", t("缩小", "Zoom out"))}</div>`;
 }
 function applyFilters() {
   selected = "";
@@ -331,23 +392,12 @@ function applyFilters() {
   mapUI();
   update(true);
 }
+// Reference labels only appear when zooming into a region.
 const geo = [
-  [57.28, -4.18, "SCOTLAND", "country"],
-  [52.82, -0.94, "ENGLAND", "country"],
-  [52.4, -3.71, "WALES", "country"],
-  [53.1, -8.6, "IRELAND", "country"],
-  [54.53, -7.47, "NORTHERN<br>IRELAND", "country small"],
-  [55.62, 1.6, "North Sea", "sea"],
-  [53.65, -5.04, "Irish Sea", "sea"],
-  [50.03, -0.25, "English Channel", "sea"],
-  [50.49, -7.34, "Celtic Sea", "sea"],
-  [55.93, -10.46, "Atlantic Ocean", "sea"],
-  [48.98, 1.9, "FRANCE", "country"],
   [57.48, -4.23, "Inverness"],
   [57.15, -2.09, "Aberdeen"],
   [53.8, -1.55, "Leeds"],
   [53.35, -6.26, "Dublin"],
-  [51.9, -8.47, "Cork"],
   [52.95, -1.15, "Nottingham"],
   [52.63, 1.3, "Norwich"],
   [50.38, -4.14, "Plymouth"],
@@ -359,11 +409,9 @@ const geo = [
   [52.2, 0.12, "Cambridge"],
   [54.27, -0.4, "Scarborough"],
   [53.27, -9.05, "Galway"],
-  [51.05, 3.72, "Ghent"],
-  [51.92, 4.48, "Rotterdam"],
 ];
 function markers() {
-  if (!$("#filters").children.length || view !== "map") return;
+  if (!filtered || view !== "map") return;
   pins.clearLayers();
   labels.clearLayers();
   const z = map.getZoom(),
@@ -376,18 +424,19 @@ function markers() {
     items.push(...db.items.filter((p) => !p.date && p.point && match(p)));
   for (const p of items) {
     const xy = project(p.point);
-    const found = groups.find((g) => g.xy.distanceTo(xy) < (z < 6 ? 32 : 37));
+    const found = groups.find((g) => g.xy.distanceTo(xy) < (z < 6 ? 18 : 16));
     if (found) found.list.push(p);
     else groups.push({ p, xy, list: [p] });
   }
   const taken = groups.map(({ xy }) => [
-    xy.x - 18,
-    xy.y - 19,
-    xy.x + 18,
-    xy.y + 19,
+    xy.x - 10,
+    xy.y - 11,
+    xy.x + 10,
+    xy.y + 11,
   ]);
   const bounds = $("#stage").getBoundingClientRect();
-  for (const selector of ["#filters", ".zoom", "#key", ".north", "#credits"]) {
+  if (padding()) taken.push([0, 0, padding() + 25, bounds.height]);
+  for (const selector of [".zoom", ".north", "#credits"]) {
     const rect = $(selector).getBoundingClientRect();
     if (rect.width)
       taken.push([
@@ -428,11 +477,13 @@ function markers() {
   for (const { p, list } of groups) {
     const n = list.length,
       plan = !visits(p.id).length;
-    const html = `<span style="--c:${color(p)}" class="pin ${p.id == selected ? "focus" : ""} ${plan ? "plan" : ""}">${icon(plan ? "bookmark" : glyph(p), 18)}${n > 1 ? "<sup>" + n + "</sup>" : ""}</span>`;
+    const active = p.id == selected;
+    const html = `<span class="pin ${active ? "focus" : ""} ${plan ? "plan" : ""}">${plan ? icon("bookmark", 12) : ""}</span>`;
     const marker = L.marker(p.point, {
       title: placeName(p),
       alt: placeName(p),
-      icon: L.divIcon({ className: "pinbox", html, iconSize: [34, 34] }),
+      zIndexOffset: active ? 1200 : 0,
+      icon: L.divIcon({ className: "pinbox", html, iconSize: [20, 20] }),
     }).addTo(pins);
     marker.getElement().dataset.marker = p.id;
     marker.getElement().setAttribute("aria-label", placeName(p));
@@ -445,31 +496,12 @@ function markers() {
         plan ? editWish(p) : detail(p);
         return;
       }
-      if (z >= 11.9) {
-        openDialog(t("附近地点", "Nearby places"), list.map(row).join(""));
-        return;
-      }
-      map.setView(p.point, Math.min(12, z + 1.6), { animate: false });
+      openDialog(t("附近地点", "Nearby places"), list.map(row).join(""));
     });
-  }
-  for (const [lat, lng, name, cls] of geo.filter((a) => a[3])) {
-    if (z > 8 && cls.includes("country")) continue;
-    label(
-      [lat, lng],
-      name,
-      cls,
-      cls === "sea"
-        ? name.length * 8
-        : cls.includes("small")
-          ? 80
-          : name.length * 11,
-      0,
-      0,
-      cls.includes("small") ? 34 : 18,
-    );
   }
   for (const { p, list } of groups) {
     if (
+      p.id != selected &&
       z < 7.1 &&
       !(
         [
@@ -483,18 +515,42 @@ function markers() {
         195,
         placeName(p).length * (bounds.width < 520 ? 6.4 : 7.5) + 11,
       ),
-      sign = [17, 11, 26, 34, 42].includes(p.id) ? -1 : 1;
-    if (!label(p.point, name, "town strong", w, sign * (w / 2 + 23), 2))
-      label(p.point, name, "town strong", w, -sign * (w / 2 + 23), 2);
+      sign = [15, 17, 11, 26, 34, 41, 42, 8].includes(p.id) ? -1 : 1;
+    const active = p.id == selected;
+    const offset = w / 2 + (active ? 26 : 14);
+    const draw = (x, y) => {
+      const shown = label(
+        p.point,
+        name,
+        active ? "highlight" : "strong",
+        w,
+        x,
+        y,
+        active ? 30 : 18,
+      );
+      // Keep displaced labels connected to the selected place on small screens.
+      if (shown && active && y) {
+        const end = map.containerPointToLatLng(project(p.point).add([x, y]));
+        L.polyline([p.point, end], {
+          color: "#694c40", weight: 1.3, opacity: 0.8, interactive: false,
+        }).addTo(labels);
+      }
+      return shown;
+    };
+    if (!draw(sign * offset, 0) && !draw(-sign * offset, 0) && active) {
+      for (const y of [-32, 32, -56, 56])
+        if (draw(0, y) || draw(offset, y) || draw(-offset, y)) break;
+    }
   }
-  for (const [lat, lng, s, cls] of geo.filter((a) => !a[3]))
-    label([lat, lng], "· " + s, "town", s.length * 6.4 + 10);
+  if (z > 7.3)
+    for (const [lat, lng, s] of geo)
+      label([lat, lng], "· " + s, "town", s.length * 6.4 + 10);
 }
 map.on("moveend", markers);
 new ResizeObserver(() => {
   if (view === "map" && $("#stage").clientWidth) {
     map.invalidateSize();
-    if (!selected && !year && !region && !q && !type && !tag) home();
+    fitPlaces(filtered || places);
     markers();
   }
 }).observe($("#stage"));
@@ -519,6 +575,7 @@ function field(name, label, items, value) {
   return `<label>${label}<select name="${name}">${opts(items, value)}</select></label>`;
 }
 function openDialog(name, body) {
+  modal.classList.remove("cinema");
   document.body.append($("#toast"));
   modal.innerHTML = `<div class="modalhead"><h2>${name}</h2>${btn("close", "x", t("关闭", "Close"))}</div><div class="body">${body}</div>`;
   if (!modal.open) modal.showModal();
@@ -571,23 +628,78 @@ function badge(id, kind) {
     (weight >= 60 && weight < 80 ? t(" 暂定", " Provisional") : "")
   );
 }
-function detail(p) {
+function galleryPlaces(p) {
+  const pool =
+    view === "map" && filtered.some((x) => x.id === p.id) ? filtered : places;
+  const sequence = [43, 19, 26, 34, 15, 46];
+  const rank = (x) =>
+    sequence.includes(x.id) ? sequence.indexOf(x.id) : Infinity;
+  return pool.slice().sort((a, b) => rank(a) - rank(b));
+}
+function gallery(p) {
+  const ordered = galleryPlaces(p);
+  const i = ordered.findIndex((x) => x.id === p.id);
+  const start = Math.max(0, Math.min(i - 2, ordered.length - 6));
+  const strip = ordered.slice(start, start + 6);
+  const pad = (n) => String(n).padStart(2, "0");
+  const r = currentVisit(p);
+  return `<div class="wall ${CREDITS[p.id] ? "" : "terrain"}" style="background-image:url('${cover(p)}')"></div>
+ <div class="filmbar"><span>${globe}Travel Atlas</span>${btn("close", "x", t("关闭", "Close"))}</div>
+ <div class="caption">
+ <div class="over"><i></i>${loc(p).toUpperCase()} &nbsp; / &nbsp; ${placeDate(r)}</div>
+ <h2 class="${placeName(p).length > 18 ? "long" : ""}">${title(p)}</h2>
+ <p>${summary(p, r)}</p>
+ <button class="read" data-action="read">${t("查看旅行手记", "Open travel journal")}　↘</button></div>
+ <div class="reel">
+ <div class="counter">${pad(i + 1)}<i></i>${pad(ordered.length)}</div>
+ <div class="strip">${strip.map((x) => `<button data-place="${x.id}" title="${title(x)}" aria-label="${title(x)}" aria-current="${x.id === p.id}">${thumb(x)}</button>`).join("")}</div>
+ ${ordered.length > 1 ? arrows("film") : ""}
+ </div>
+ <div class="byline">${CREDITS[p.id] ? t("地点配图", "Illustrative photo") + " · " + source(p) : t("地形示意图", "Relief map") + " · Natural Earth · Mapzen"}</div>`;
+}
+function stepPlace(step, film) {
+  const p = byId(film ? modal.dataset.id : selected);
+  const list = film ? galleryPlaces(p) : filtered;
+  if (!list.length) return;
+  const i = list.findIndex((x) => x.id === p?.id);
+  const target = list[(i + step + list.length) % list.length];
+  if (film) detail(target);
+  else {
+    selected = target.id;
+    feature();
+    const xy = map.latLngToContainerPoint(target.point);
+    if (
+      xy.x < padding() + 32 ||
+      xy.y < 40 ||
+      xy.x > map.getSize().x - 40 ||
+      xy.y > map.getSize().y - 40
+    )
+      focusPlace(target);
+    markers();
+  }
+}
+function detail(p, read = false) {
   if (!visits(p.id).length) {
     editWish(p);
     return;
   }
-  selected = p.id;
-  if (view === "map") {
-    map.panTo(p.point, { animate: false });
+  modal.dataset.id = p.id;
+  if (view === "map" && filtered.some((x) => x.id === p.id)) {
+    selected = p.id;
+    feature();
+    const point = map.latLngToContainerPoint(p.point);
+    if (point.x < padding() + 32 || !map.getBounds().contains(p.point))
+      focusPlace(p);
     markers();
     all("#rows .row").forEach((r) =>
       r.classList.toggle("chosen", r.dataset.place == p.id),
     );
   }
-  openDialog(
-    title(p),
-    `<div class="subtitle">${loc(p)}</div>
- ${CREDITS[p.id] ? `<figure>${thumb(p)}<figcaption>${t("地点配图", "Illustrative photo")} · ${source(p)}</figcaption></figure>` : ""}
+  document.body.append($("#toast"));
+  modal.classList.add("cinema");
+  modal.innerHTML = `<section class="film">${gallery(p)}</section>
+ <section id="entry" class="body" tabindex="-1">
+ <div class="entryhead"><h2>${title(p)}</h2>${btn("top", "chevron-left", t("返回封面", "Back to photo"))}</div>
  <div class="tags">${[tr(types[p.type]), ...p.tags.map((k) => tr(topics[k]))].map((s) => "<span>" + s + "</span>").join("")}</div>
  ${p.note ? "<blockquote>" + tr(p.note) + "</blockquote>" : ""}
  <button class="score" data-score="${p.id}">${icon("star")}${t("目的地评分", "Destination")}<b>${badge(p.id, p.type)}</b>${icon("pencil", 15)}</button>
@@ -602,11 +714,15 @@ function detail(p) {
    .join("")}
  <button class="link" data-action="revisit">${icon("plus", 16)}${t("记录一次重访", "Log another visit")}</button>
  <p class="fine">${t("日期为整趟旅行的记录范围。地图使用近似地标位置。", "Dates cover the whole trip. The map uses approximate landmarks.")}</p>
- ${view !== "map" ? `<button class="primary" data-locate="${p.id}">${icon("map-pin")}${t("在地图中查看", "Show on map")}</button>` : ""}`,
-  );
+ ${view !== "map" ? `<button class="primary" data-locate="${p.id}">${icon("map-pin")}${t("在地图中查看", "Show on map")}</button>` : ""}
+ </section>`;
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = read ? $(".film").offsetHeight : 0;
+  if (read) $("#entry").focus({ preventScroll: true });
+  else $(".filmbar .icon").focus({ preventScroll: true });
 }
 function revisit() {
-  const p = byId(selected);
+  const p = byId(modal.dataset.id);
   const now = new Date();
   const max = new Date(+now - now.getTimezoneOffset() * 60000)
     .toISOString()
@@ -634,7 +750,7 @@ function revisit() {
     });
     save();
     render();
-    detail(p);
+    detail(p, true);
   };
 }
 function scoreForm(id) {
@@ -676,7 +792,7 @@ function scoreForm(id) {
     } else (db.intent ??= {})[id] = new FormData(e.target).get("return");
     save();
     if (view !== "map") pages();
-    detail(p);
+    detail(p, true);
   };
 }
 const tripLinks = (r) =>
@@ -740,17 +856,16 @@ function pages() {
   }
 }
 function stats() {
-  const counts = years()
-    .map((y) => {
-      const group = trips.filter((r) => r.start.startsWith(y));
-      const seen = new Set(
-        trips.filter((r) => r.start.slice(0, 4) < y).flatMap((r) => r.places),
-      );
-      const fresh = new Set(
-        group.flatMap((r) => r.places).filter((i) => !seen.has(i)),
-      );
-      return [y, group.length, fresh.size];
-    });
+  const counts = years().map((y) => {
+    const group = trips.filter((r) => r.start.startsWith(y));
+    const seen = new Set(
+      trips.filter((r) => r.start.slice(0, 4) < y).flatMap((r) => r.places),
+    );
+    const fresh = new Set(
+      group.flatMap((r) => r.places).filter((i) => !seen.has(i)),
+    );
+    return [y, group.length, fresh.size];
+  });
   const bar = (label, value, max, col) =>
     `<div class="bar"><span>${label}</span><div><i style="background:${col};width:${(100 * value) / max}%"></i></div><b>${value}</b></div>`;
   const max = Math.max(...counts.flatMap((r) => r.slice(1)));
@@ -855,7 +970,10 @@ function editWish(p = {}) {
       selected = item.id;
     }
     render();
-    if (item.date) detail(item);
+    if (item.date) {
+      toggleBrowse(false);
+      detail(item);
+    }
   };
 }
 function settings() {
@@ -973,9 +1091,28 @@ const actions = {
   home: () => {
     reset();
     view = "map";
+    toggleBrowse(false);
     render();
     home();
   },
+  browse: () => toggleBrowse($("#browse").hidden),
+  dismiss: () => toggleBrowse(false),
+  read: () => {
+    $("#entry").focus({ preventScroll: true });
+    modal.scrollTo({
+      top: $(".film").offsetHeight,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  },
+  top: () =>
+    modal.scrollTo({
+      top: 0,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    }),
   lang: () => {
     en = !en;
     if (hiddenText(q)) q = "";
@@ -986,13 +1123,15 @@ const actions = {
     render();
   },
   center: () => {
-    selected = "";
-    home();
+    fitPlaces(filtered);
     markers();
   },
   expand: () => {
     document.body.classList.toggle("wide");
     mapUI();
+    map.invalidateSize();
+    fitPlaces(filtered);
+    markers();
   },
   in: () => map.zoomIn(),
   out: () => map.zoomOut(),
@@ -1028,22 +1167,36 @@ document.addEventListener("click", (e) => {
     view = d.view;
     document.body.classList.remove("wide");
     render();
-  } else if (d.place) detail(byId(d.place));
+  } else if (d.step) stepPlace(+d.step, false);
+  else if (d.film) stepPlace(+d.film, true);
+  else if (d.place) detail(byId(d.place));
   else if (d.action) actions[d.action]?.();
   else if (d.edit) editWish(byId(d.edit));
   else if (d.score) scoreForm(d.score);
-  else if (d.type != null) {
-    type = type === d.type ? "" : d.type;
-    applyFilters();
-  } else if (d.locate) {
+  else if (d.locate) {
     modal.close();
     reset();
     view = "map";
     selected = +d.locate;
     render();
-    map.setView(byId(selected).point, 8.4);
+    toggleBrowse(false);
+    focusPlace(byId(selected), 8.4);
     markers();
   }
+});
+document.addEventListener("keydown", (e) => {
+  if (modal.open) {
+    if (
+      modal.classList.contains("cinema") &&
+      modal.scrollTop < 20 &&
+      ["ArrowLeft", "ArrowRight"].includes(e.key)
+    ) {
+      e.preventDefault();
+      stepPlace(e.key === "ArrowLeft" ? -1 : 1, true);
+    }
+    return;
+  }
+  if (e.key === "Escape" && view === "map") toggleBrowse(false);
 });
 $("#rows").addEventListener("mouseover", (e) => {
   const r = e.target.closest(".row");
