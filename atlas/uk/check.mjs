@@ -26,6 +26,23 @@ for (const r of trips) {
     assert.ok([r.start, r.end].every((d) => /^\d{4}-\d{2}$/.test(d)));
 }
 if (process.argv.includes("--public")) assert.ok(places.every((p) => !p.note));
+// Confirm every route annotation still belongs to its original trip.
+const tripIds = new Map(trips.map((r) => [String(r.id), r.places]));
+for (const [id, order] of Object.entries(
+  load("journal-order.js", "JOURNAL_ORDER"),
+)) {
+  assert.deepEqual([...order].sort(), [...tripIds.get(id)].sort());
+}
+const hasDays = existsSync(new URL("journal-days.js", import.meta.url));
+assert.equal(read("index.html").includes('src="journal-days.js"'), hasDays);
+if (process.argv.includes("--public")) assert.equal(hasDays, false);
+if (hasDays)
+  for (const [id, days] of Object.entries(
+    load("journal-days.js", "JOURNAL_DAYS"),
+  )) {
+    const points = new Set(days.flatMap(([, members]) => members));
+    assert.deepEqual([...points].sort(), [...tripIds.get(id)].sort());
+  }
 for (const [id, [src, author, license, url]] of Object.entries(credits)) {
   assert.ok(
     src.startsWith("https://commons.wikimedia.org/") &&

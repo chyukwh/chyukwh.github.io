@@ -53,7 +53,7 @@ const picks = [19, 43, 26, 34, 15, 46, 2, 42, 30, 16, 9, 13, 22, 37, 6, 48, 45];
 let places,
   trips,
   filtered,
-  view = "map",
+  view = location.hash === "#journal" ? "journal" : "map",
   q = "",
   year = "",
   region = "",
@@ -284,7 +284,8 @@ function reset() {
 function render() {
   refreshData();
   header();
-  $("#page").hidden = view === "map";
+  $("#journalPage").hidden = view !== "journal";
+  $("#page").hidden = view === "map" || view === "journal";
   $("main").classList.toggle("reading", view !== "map");
   if (view === "map") {
     sidebar();
@@ -532,7 +533,10 @@ function markers() {
       if (shown && active && y) {
         const end = map.containerPointToLatLng(project(p.point).add([x, y]));
         L.polyline([p.point, end], {
-          color: "#694c40", weight: 1.3, opacity: 0.8, interactive: false,
+          color: "#694c40",
+          weight: 1.3,
+          opacity: 0.8,
+          interactive: false,
         }).addTo(labels);
       }
       return shown;
@@ -802,39 +806,23 @@ const tripLinks = (r) =>
         `<button class="link" data-place="${i}">${title(byId(i))}</button>`,
     )
     .join(" <em>·</em> ");
-let journalYear = "",
-  statRegion = "",
+let statRegion = "",
   statType = "0";
+let journal;
 function pages() {
+  if (view === "journal") {
+    journal ??= createJournal($("#journalPage"));
+    journal.refresh();
+    return;
+  }
   const titles = {
-    journal: ["旅行时间轴", "Travel journal"],
     stats: ["数据洞察", "Travel insights"],
     wish: ["愿望清单", "Wishlist"],
   };
   $("#page").innerHTML =
     `<div class="wrap"><div class="eyebrow">UNITED KINGDOM</div><div class="pagehead"><h1>${tr(titles[view])}</h1>
- ${view === "wish" ? `<button data-action="add" class="primary">${icon("plus")}${t("添加地点", "Add a place")}</button>` : view === "journal" ? dropdown("journalYear", "calendar-days", yrOpts(years()), journalYear) : ""}</div><div id="content"></div></div>`;
-  if (view === "journal") {
-    $("#journalYear").onchange = (e) => {
-      journalYear = e.target.value;
-      pages();
-    };
-    $("#content").innerHTML = years()
-      .filter((y) => !journalYear || journalYear === y)
-      .map((y) => {
-        const group = trips.filter((r) => r.start.startsWith(y));
-        return `<section class="year"><h2>${y}<small>${group.length} ${t("次旅行", "trips")}</small></h2><div>${group
-          .map((r) => {
-            const cover = byId(r.places.find((i) => CREDITS[i]) || r.places[0]);
-            const notes = r.places
-              .map((i) => db.notes[i + "-" + r.id])
-              .filter(Boolean);
-            return `<article><button data-place="${cover.id}">${thumb(cover)}</button><div><small>${placeDate(r)}</small><h3>${tripLinks(r)}</h3>${notes.map((n) => '<p class="note">' + personalText(n) + "</p>").join("")}</div></article>`;
-          })
-          .join("")}</div></section>`;
-      })
-      .join("");
-  } else if (view === "stats") stats();
+ ${view === "wish" ? `<button data-action="add" class="primary">${icon("plus")}${t("添加地点", "Add a place")}</button>` : ""}</div><div id="content"></div></div>`;
+  if (view === "stats") stats();
   else {
     const planned = db.items
       .filter((p) => !p.date)
@@ -1067,7 +1055,7 @@ function settings() {
         save();
         modal.close();
         reset();
-        journalYear = "";
+        journal?.reset();
         render();
       }
     } catch {

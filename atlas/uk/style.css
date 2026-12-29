@@ -314,8 +314,7 @@ dialog {
   color: #87948e;
 }
 .row img,
-.fallback,
-.year img {
+.fallback {
   display: grid;
   place-items: center;
   width: clamp(94px, 7.4vw, 120px);
@@ -547,50 +546,6 @@ blockquote {
   justify-content: space-between;
   margin: 8px 0 32px;
 }
-.year {
-  display: grid;
-  grid-template-columns: 22% 1fr;
-  margin-top: 35px;
-}
-.year h2 {
-  font: 550 35px Newsreader;
-  color: var(--teal);
-}
-.year small {
-  display: block;
-  margin-top: 8px;
-}
-.year article {
-  border-left: 1px solid #bfd0c8;
-  padding: 0 0 26px 27px;
-  position: relative;
-  display: flex;
-  gap: 20px;
-}
-.year article:before {
-  content: "";
-  width: 11px;
-  height: 11px;
-  position: absolute;
-  left: -6px;
-  top: 0;
-  border-radius: 100%;
-  background: var(--teal);
-  box-shadow: 0 0 0 4px #deebe1;
-}
-.year article button {
-  align-self: start;
-}
-.year h3 {
-  margin-top: 5px;
-  font-weight: 600;
-}
-.year h3 em {
-  color: #aabaa9;
-}
-.year p {
-  margin: 8px 0;
-}
 .insights {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -730,23 +685,6 @@ blockquote {
   .pagehead h1,
   html:lang(en) .pagehead h1 {
     font-size: 26px;
-  }
-  .year {
-    display: block;
-  }
-  .year h2 {
-    font-size: 25px;
-    display: flex;
-    align-items: baseline;
-    gap: 14px;
-    margin: 20px 0;
-  }
-  .year article {
-    padding-left: 16px;
-    gap: 12px;
-  }
-  .year h3 {
-    font-size: 14px;
   }
   .insights section {
     padding: 18px;
@@ -1534,4 +1472,35 @@ dialog.cinema {
   .pin {
     transition: none;
   }
+}
+
+/* The journal scrolls independently below the existing site navigation. */
+#journalPage {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c7c7bc transparent;
+  background: #f9f8f3;
+  isolation: isolate;
+}
+@font-face {
+  font-family: JournalSans;
+  src: url(assets/sans.woff2);
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: JournalSerif;
+  src: url(assets/serif.woff2);
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: JournalSerif;
+  src: url(assets/italic.woff2);
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
 }
