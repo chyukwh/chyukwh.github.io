@@ -85,10 +85,15 @@ function createJournal(host) {
   const fullName = (r) => r.points.map(placeName).join(" · ");
   const btn = (action, ic, label) =>
     `<button data-do="${action}" class="sq" title="${label}" aria-label="${label}">${icon(ic, 18)}</button>`;
-  const photo = (p, large = true, eager = false) =>
-    CREDITS[p.id]
-      ? `<img src="${asset}${large ? "full-" : ""}${p.id}.webp" alt="${name(p)}" loading="${eager ? "eager" : "lazy"}" decoding="async">`
-      : `<span class="unpictured">${icon(glyph(p), 32)}<small>${t("暂无配图", "No image")}</small></span>`;
+  const photo = (p, large = true, eager = false, r = null) => {
+    const own = personalAlbum.best(p, r);
+    if (!own && !CREDITS[p.id])
+      return `<span class="unpictured">${icon(glyph(p), 32)}<small>${t("暂无配图", "No image")}</small></span>`;
+    const src = own
+      ? personalAlbum.src(own, !large)
+      : asset + (large ? "full-" : "") + p.id + ".webp";
+    return `<img src="${src}" alt="${name(p)}" loading="${eager ? "eager" : "lazy"}" decoding="async">`;
+  };
   let shown = [],
     groups = [],
     activeYear = "",
@@ -115,7 +120,7 @@ function createJournal(host) {
     $(".headline").innerHTML =
       `<div><div class="kicker">UNITED KINGDOM　 /　 ${t("旅行时间轴", "TRAVEL TIMELINE")}</div>
  <h1>Travel <i>Chronicle</i></h1></div>
- <div class="totals"><div class="mono">${format(lo)} — ${format(hi)}</div><div><b>${records.length}</b> ${t("趟旅行", "trips")} <em></em> <b>${countPlaces(records)}</b> ${t("个目的地", "places")}</div></div>`;
+ <div class="totals"><div class="mono">${format(lo)} — ${format(hi)}</div><div><b>${records.length}</b> ${t("趟旅行", "trips")} <em></em> <b>${countPlaces(records)}</b> ${t("个目的地", "places")}</div><button data-do="library">${icon("camera", 15)} ${t("摄影集", "Photographs")} · ${ATLAS_SHOTS.length}</button></div>`;
     $("#bar").innerHTML =
       `<div id="years">${groups.map((g) => `<button data-year="${g.y}">${g.y}</button>`).join("")}</div>
  <div class="filters">
@@ -146,8 +151,18 @@ function createJournal(host) {
   const field = (r) =>
     `<div class="meta"><span>${icon("map-pin", 14)}${nation(r)}</span><span>${icon("clock-3", 14)}${duration(r)}</span><span>${icon(glyph(r.points[0]), 14)}${uniq(r.points.map(kind)).join(" / ")}</span></div>`;
   function mosaic(r, large = true, limit = 3) {
-    const shownPics = r.points.slice(0, limit);
-    return `<div class="mosaic n${shownPics.length}">${shownPics.map((p, k) => `<div>${photo(p, large && k === 0, r === shown[0] && k === 0)}${k === shownPics.length - 1 && r.points.length > limit ? `<b>+${r.points.length - limit}</b>` : ""}</div>`).join("")}</div>`;
+    const pics = r.points.slice(0, limit);
+    const ratios = pics.map((p) => coverRatio(p, r));
+    // In a three-photo spread, the right column contains two full frames stacked vertically.
+    const [a, b, c] = ratios;
+    const right = c ? (b * c) / (b + c) : b;
+    const columns = right ? a + "fr " + right + "fr" : "1fr";
+    const layout =
+      "n" +
+      pics.length +
+      (pics.length === 2 && a + b > 2.55 ? " widePair" : "");
+    return `<div class="mosaic ${layout}" style="--columns:${columns};--rows:${c ? c + "fr " + b + "fr" : "auto"};--ratio:${a + (right || 0)}">
+    ${pics.map((p, k) => `<div style="--frame:${ratios[k]}">${photo(p, large, r === shown[0] && k === 0, r)}${k === pics.length - 1 && r.points.length > limit ? `<b>+${r.points.length - limit}</b>` : ""}</div>`).join("")}</div>`;
   }
   function placeList(r) {
     const order = ordered(r);
@@ -188,7 +203,8 @@ function createJournal(host) {
   function article(r, style) {
     const many = r.points.length > 1,
       p = r.points[0];
-    return `<article class="story ${many ? "spread" : style}" data-trip="${r.id}">
+    const portrait = coverRatio(p, r) < 1;
+    return `<article class="story ${many ? "spread" : style} ${portrait ? "vertical" : ""}" data-trip="${r.id}">
  ${mosaic(r)}
  <div class="copy"><div class="stamp">${range(r)}</div>
  ${many ? `<h3>${nation(r)}</h3><div class="setlabel">${firstLabel(r)} · ${r.points.length}</div>${placeList(r)}` : `<h3>${name(p)}</h3>`}
@@ -210,9 +226,19 @@ function createJournal(host) {
         pieces.push(article(r, "solo"));
         continue;
       }
-      const alt = pattern++ % 2;
+      const next = list[i++];
+      const leftRatio = coverRatio(r.points[0], r),
+        rightRatio = coverRatio(next.points[0], next);
+      const similar = Math.abs(leftRatio - rightRatio) < 0.12;
+      const alt = similar ? pattern++ % 2 : leftRatio < rightRatio;
+      // Give portraits narrower columns so both photographs have the same height.
+      const columns = similar
+        ? alt
+          ? "1fr 1.18fr"
+          : "1.18fr 1fr"
+        : leftRatio + "fr " + rightRatio + "fr";
       pieces.push(
-        `<div class="pair ${alt ? "alt" : ""}">${article(r, alt ? "side" : "lead")}${article(list[i++], alt ? "lead" : "side")}</div>`,
+        `<div class="pair ${similar ? "stagger" : ""}" style="--pair:${columns}">${article(r, alt ? "side" : "lead")}${article(next, alt ? "lead" : "side")}</div>`,
       );
     }
     return pieces.join("");
@@ -333,7 +359,13 @@ function createJournal(host) {
         (placeName(p).length + (multi ? 3 : 0)) * (small ? 5.5 : 6.6) + 14;
       let pos = "",
         image = false;
-      for (const withPhoto of CREDITS[p.id] && !small
+      const pinTrip =
+        r ||
+        list.find((x) => x.places.includes(p.id) && personalAlbum.best(p, x)) ||
+        list.find((x) => x.places.includes(p.id));
+      for (const withPhoto of (CREDITS[p.id] ||
+        personalAlbum.best(p, pinTrip)) &&
+      !small
         ? [true, false]
         : [false]) {
         const width = textWidth + (withPhoto ? 52 : 0),
@@ -360,7 +392,7 @@ function createJournal(host) {
         if (pos) break;
       }
       const text = multi ? members.map(name).join(" · ") : name(p);
-      const html = `<i class="${multi || suffix ? "num" : ""}">${multi ? members.length : suffix}</i>${pos ? `<span class="${pos}${image ? " withImage" : ""}">${image ? photo(p, false) : ""}${name(p)}${multi ? " +" + (members.length - 1) : ""}</span>` : ""}`;
+      const html = `<i class="${multi || suffix ? "num" : ""}">${multi ? members.length : suffix}</i>${pos ? `<span class="${pos}${image ? " withImage" : ""}">${image ? photo(p, false, false, pinTrip) : ""}${name(p)}${multi ? " +" + (members.length - 1) : ""}</span>` : ""}`;
       const marker = L.marker(p.point, {
         title: text,
         icon: L.divIcon({
@@ -558,7 +590,7 @@ function createJournal(host) {
     const line = (id) => {
       const p = placeById.get(id);
       return `<button class="dest" aria-pressed="${picture === id}" data-pick="${id}">
-    ${photo(p, false)}<span><strong>${name(p)}</strong><small>${nations[p.region]} · ${kind(p)}</small></span>${icon("chevron-right")}</button>`;
+    ${photo(p, false, false, r)}<span><strong>${name(p)}</strong><small>${nations[p.region]} · ${kind(p)}</small></span>${icon("chevron-right")}</button>`;
     };
     if (dated(r))
       return observed[r.id]
@@ -583,14 +615,23 @@ function createJournal(host) {
     const otherNotes = r.points.filter((x) => x.id !== p.id && note(x, r));
     const ordinal = shown.indexOf(r) + 1;
     const slides = `<div class="paging">${btn("prev", "arrow-left", t("上一趟", "Previous trip"))}<span class="mono">${pad(ordinal)} / ${pad(shown.length)}</span>${btn("next", "arrow-right", t("下一趟", "Next trip"))}</div>`;
-    const caption = CREDITS[p.id]
-      ? t("地点配图", "Illustration") + " · " + source(p)
-      : t("档案暂无此地配图", "No illustration on file");
+    const album = personalAlbum.match(null, r);
+    const own = personalAlbum.best(p, r);
+    const companion =
+      r.points.length === 1 ? album.filter((item) => item !== own) : [];
+    const caption = own
+      ? t("个人摄影", "Personal photograph") +
+        " · " +
+        own.date.replaceAll("-", ".")
+      : CREDITS[p.id]
+        ? t("网络配图", "Wikimedia Commons") + " · " + source(p)
+        : t("档案暂无此地配图", "No illustration on file");
+    modal.style.setProperty("--frame", coverRatio(p, r));
     const content = `<section class="reader">
- <figure>${photo(p, true, true)}<figcaption>${caption}</figcaption></figure>
+ <figure>${own ? `<button class="viewShot" data-do="tripPhotos" aria-label="${t("全屏查看", "View full size")}">${photo(p, true, true, r)}<span>${icon("maximize", 16)}</span></button>` : photo(p, true, true, r)}<figcaption>${caption}</figcaption></figure>
  <div class="writing">${slides}<div class="stamp">${range(r)}　 /　 ${duration(r)}</div><h2 id="modalTitle">${name(p)}</h2>
  <div class="kind">${nations[p.region]}　·　${kind(p)}</div>
- <div class="readerActions"><button data-do="diary">${icon("book-open", 16)}${t("手记与评分", "Diary & ratings")}</button>
+ <div class="readerActions">${album.length ? `<button data-do="tripPhotos">${icon("camera", 16)}${t("本次旅行照片", "Trip photos")} · ${album.length}</button>` : ""}<button data-do="diary">${icon("book-open", 16)}${t("手记与评分", "Diary & ratings")}</button>
  <button data-do="locate">${icon("map-pin", 16)}${t("查看行程地图", "View journey map")}</button></div>
  ${note(p, r) ? "<blockquote>" + esc(note(p, r)) + "</blockquote>" : ""}
  ${
@@ -599,6 +640,7 @@ function createJournal(host) {
  <div class="stops">${itinerary(r)}</div>${!ordered(r) ? `<p class="fine">${dated(r) ? t("按有记录的日期分组，同日地点不分先后。", "Grouped by recorded date. Same-day places are unordered.") : t("这组地点属于同一趟旅行，先后顺序未确认。", "This trip’s stop order is unconfirmed.")}</p>` : ""}`
      : ""
  }
+ ${companion.length ? `<div class="companion">${companion.map((item, i) => `<button data-companion="${item.id}" aria-label="${t("查看照片", "Open photo")} ${i + 1}"><img loading="lazy" src="${personalAlbum.src(item, true)}" alt=""></button>`).join("")}</div>` : ""}
  ${otherNotes.map((x) => `<p class="extra"><strong>${name(x)}</strong>　${esc(note(x, r))}</p>`).join("")}
  </div></section>`;
     present(content);
@@ -627,6 +669,14 @@ function createJournal(host) {
     if (!nearTop) scrollToNode($('[data-trip="' + id + '"]'));
   }
   const actions = {
+    library: () => personalAlbum.open(ATLAS_SHOTS),
+    tripPhotos: () => {
+      const r = byId.get(opened);
+      personalAlbum.open(
+        personalAlbum.match(null, r),
+        personalAlbum.best(placeById.get(picture), r),
+      );
+    },
     geo: () =>
       redraw(() => {
         isMap = !isMap;
@@ -667,7 +717,13 @@ function createJournal(host) {
     const b = e.target.closest("button");
     if (!b) return;
     const d = b.dataset;
-    if (d.year) jumpYear(d.year);
+    if (d.companion) {
+      const photos = personalAlbum.match(null, byId.get(opened));
+      personalAlbum.open(
+        photos,
+        photos.find((item) => item.id === Number(d.companion)),
+      );
+    } else if (d.year) jumpYear(d.year);
     else if (d.mode) redraw(() => (compact = d.mode === "small"));
     else if (d.open) openTrip(+d.open, +d.point);
     else if (d.pick) openTrip(opened, +d.pick);

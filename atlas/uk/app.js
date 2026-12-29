@@ -133,10 +133,14 @@ const yrOpts = (orderedYears = years().reverse()) => [
 ];
 const dropdown = (id, ic, items, v) =>
   `<label class="select">${ic ? icon(ic, 16) : ""}<span>${esc(items.find((a) => a[0] == v)?.[1])}</span>${icon("chevron-down", 14)}<select aria-label="${esc(items[0][1])}" id="${id}">${opts(items, v)}</select></label>`;
-const thumb = (p) =>
-  CREDITS[p.id]
+const thumb = (p) => {
+  const shot = personalAlbum.best(p);
+  if (shot)
+    return `<img loading="lazy" alt="" src="${personalAlbum.src(shot, true)}">`;
+  return CREDITS[p.id]
     ? `<img loading="lazy" alt="" src="assets/${p.id}.webp">`
     : `<span class="fallback" style="color:${color(p)}">${icon(glyph(p), 32)}</span>`;
+};
 function match(p) {
   return (
     (!region || region === p.region) &&
@@ -198,9 +202,15 @@ function toggleBrowse(open) {
       markers();
     });
 }
-function cover(p) {
+function cover(p, r) {
+  const shot = personalAlbum.best(p, r);
+  if (shot) return personalAlbum.src(shot);
   const file = CREDITS[p.id] ? "full-" + p.id : "relief";
   return `assets/${file}.webp`;
+}
+// Width / height of the actual cover, including a public illustration when needed.
+function coverRatio(p, r) {
+  return PHOTO_RATIOS[cover(p, r).slice(7, -5)] || 4 / 3;
 }
 const currentVisit = (p) =>
   visits(p.id).find((r) => view === "map" && r.start.startsWith(year)) ||
@@ -227,8 +237,8 @@ function feature() {
  <div id="story">${
    p
      ? `<div class="step"><span>${t("旅行手记", "JOURNAL")} &nbsp; / &nbsp; ${placeDate(r)}</span>${filtered.length > 1 ? arrows("step") : ""}</div>
- <button class="photo" data-place="${p.id}"><img src="${cover(p)}" alt=""><strong>${title(p)}</strong><span>↗</span></button>
- <p>${summary(p, r)}</p>`
+ <button class="photo ${coverRatio(p, r) < 1 ? "vertical" : coverRatio(p, r) > 2 ? "panorama" : ""}" data-place="${p.id}">
+ <img src="${cover(p, r)}" alt=""><span class="mapCopy"><strong>${title(p)}&nbsp;↗</strong><span>${summary(p, r)}</span></span></button>`
      : `<p>${t("没有符合条件的目的地", "No matching destinations")}</p>`
  }</div>
  <div class="quick"><button data-action="browse">${icon("list", 16)}${isFiltered() ? t("筛选结果", "Matches") + " · " + filtered.length : t("全部目的地", "All places")}</button>
@@ -647,19 +657,26 @@ function gallery(p) {
   const strip = ordered.slice(start, start + 6);
   const pad = (n) => String(n).padStart(2, "0");
   const r = currentVisit(p);
-  return `<div class="wall ${CREDITS[p.id] ? "" : "terrain"}" style="background-image:url('${cover(p)}')"></div>
+  const personal = personalAlbum.match(p);
+  const own = personalAlbum.best(p, r);
+  return `<div class="wall" style="--ratio:${coverRatio(p, r)}">
+    ${own ? `<button data-action="album" aria-label="${t("全屏查看照片", "View full photograph")}">` : ""}
+    <img src="${cover(p, r)}" alt="${title(p)}">
+    ${own ? "</button>" : ""}
+  </div>
  <div class="filmbar"><span>${globe}Travel Atlas</span>${btn("close", "x", t("关闭", "Close"))}</div>
  <div class="caption">
  <div class="over"><i></i>${loc(p).toUpperCase()} &nbsp; / &nbsp; ${placeDate(r)}</div>
  <h2 class="${placeName(p).length > 18 ? "long" : ""}">${title(p)}</h2>
  <p>${summary(p, r)}</p>
+ ${personal.length ? `<button class="albumAccess" data-action="album">${icon("camera", 16)} ${t("摄影集", "Photographs")} · ${personal.length}</button>` : ""}
  <button class="read" data-action="read">${t("查看旅行手记", "Open travel journal")}　↘</button></div>
  <div class="reel">
  <div class="counter">${pad(i + 1)}<i></i>${pad(ordered.length)}</div>
  <div class="strip">${strip.map((x) => `<button data-place="${x.id}" title="${title(x)}" aria-label="${title(x)}" aria-current="${x.id === p.id}">${thumb(x)}</button>`).join("")}</div>
  ${ordered.length > 1 ? arrows("film") : ""}
  </div>
- <div class="byline">${CREDITS[p.id] ? t("地点配图", "Illustrative photo") + " · " + source(p) : t("地形示意图", "Relief map") + " · Natural Earth · Mapzen"}</div>`;
+ <div class="byline">${own ? t("个人摄影", "Personal photograph") : CREDITS[p.id] ? t("网络配图", "Wikimedia Commons") + " · " + source(p) : t("地形示意图", "Relief map") + " · Natural Earth · Mapzen"}</div>`;
 }
 function stepPlace(step, film) {
   const p = byId(film ? modal.dataset.id : selected);
@@ -1068,6 +1085,7 @@ function sources() {
     t("地图与配图", "Map & image credits"),
     `<p>Leaflet · Natural Earth · Mapzen Terrain Tiles (<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noreferrer">sources</a>) · Lucide · Manrope · Newsreader</p>
  <p class="fine">UK terrain © Environment Agency copyright and/or database right 2015. All rights reserved. Europe terrain produced using Copernicus data and information funded by the European Union – EU-DEM layers. Norway © Kartverket. GMTED2010 and SRTM courtesy of the U.S. Geological Survey. ETOPO1 courtesy of NOAA.</p>
+ <p>${t("个人摄影来自我的英国旅行。公开照片已移除拍摄设备和 GPS 元数据，日期与地名保留在旅行记录中。", "I took the personal photographs on my UK travels. Camera and GPS metadata have been removed. The journal retains dates and place names.")}</p>
  <p>${t("以下均为维基共享资源的地点配图，经缩放、转码和裁切，沿用原许可。并非个人实拍。", "Illustrative Wikimedia Commons images, resized, converted and cropped under their original licenses. These are not personal photos.")}</p>
  ${PLACES.filter((p) => CREDITS[p.id])
    .map((p) => `<p>${title(p)} · ${source(p)}</p>`)
@@ -1075,6 +1093,13 @@ function sources() {
   );
 }
 const actions = {
+  album: () => {
+    const p = byId(modal.dataset.id);
+    personalAlbum.open(
+      personalAlbum.match(p),
+      personalAlbum.best(p, currentVisit(p)),
+    );
+  },
   revisit,
   home: () => {
     reset();

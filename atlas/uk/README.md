@@ -12,7 +12,7 @@
 
 选择「行程地图」可联动浏览年度地图和清单。点击行程定位，再点一次或点右侧箭头打开详情。详情内可以切换目的地，通过「手记与评分」进入原有编辑器。方向键切换旅行，Esc 关闭。
 
-`journal.js` 和 `journal.css` 负责旅行编年史。只有 `journal-order.js` 中已确认的地点顺序才会显示箭头。私人版另用 `journal-days.js` 记录可核实的日期分组，同日地点不推断先后。公开目录不得包含这份文件。
+`journal.js` 和 `journal.css` 负责旅行编年史。只有 `journal-order.js` 中已确认的地点顺序才会显示箭头。`journal-days.js` 记录已核实的历史日期分组，同日地点不推断先后。
 
 有配图时，在 assets 中同时提供 `编号.webp` 缩略图和 `full-编号.webp` 详情图，并在 credits.js 记录来源。没有配图的地点使用地形图占位。
 
@@ -28,13 +28,20 @@
 
 ## 私密数据
 
-公开版只收录历史月份，不含私人随笔。精确日期版仅供本地使用。请勿把私人版直接复制进公开仓库。公开版的不同分支也可被任何人读取。
+公开版收录已结束旅行的日期、公共地标、精选双语手记和筛选后的个人摄影。图片和数据文件可被下载。原片、定位导出、私人日记与未来行程均留在站点外。公开仓库的分支也可被读取。
+
+### 新增摄影
+
+1. 在站点外筛选照片，检查人物、车牌、票据、住所和反射画面。只放入已去除元数据的 WebP 展示图和缩略图，按 `assets/personal/编号.webp` 和 `t编号.webp` 命名。
+2. 在 `album-data.js` 中按日期登记编号、旅行、目的地和封面。沿途照片可用空地点和 locality，与旅行关联。它们不会增加到访地点数。
+3. 运行 `node photo-ratios.mjs` 重新生成构图比例，再运行 `node check.mjs --public`。检查待提交的文件清单，确认没有额外照片或备份。自动检查无法判断画面中的隐私。
+4. 在时间轴的摄影集里按年份跳转，点击照片收起或恢复控件。左右键或轻扫切换，Home 和 End 跳到首尾。
 
 评分、日记、重访和愿望保存在当前浏览器的 localStorage，网站不发送这些内容。浏览器存储与导出的 JSON 均未加密。相同域名下的其他脚本可能读取该存储。建议在私有的独立本地地址记录敏感内容。更换浏览器、网址或文件路径前，通过设置导出备份。导入会替换本机补充记录。备份不包含网站内置的基础数据，请另行保管源文件。
 
 ## 资源
 
-- 站内风景图片均为地点示意图。逐图作者、来源和许可见 `assets/credits.js` 与网站地图右下角的来源说明。图片来自 [Wikimedia Commons](https://commons.wikimedia.org/)，经缩放及 WebP 转码，展示时可能裁切。保留每张图原有许可及署名。其余地点使用分类图标。
+- 个人摄影由作者拍摄，保留权利。Wikimedia Commons 配图的逐图作者、来源和许可见 `assets/credits.js` 与网站地图右下角的来源说明。备用图片来自 [Wikimedia Commons](https://commons.wikimedia.org/)，经缩放及 WebP 转码，展示时可能裁切。保留每张图原有许可及署名。其余地点使用分类图标。
 - 地形图由 [Natural Earth](https://www.naturalearthdata.com/) 的 1:10m 海岸、湖泊、河流和边界数据与 [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) 合成。使用 Web Mercator 投影、分层设色与地形晕渲，仅用于旅行回顾。
 - UK terrain © Environment Agency copyright and/or database right 2015. All rights reserved. Europe terrain produced using Copernicus data and information funded by the European Union – EU-DEM layers. Norway © Kartverket. Global GMTED2010 and SRTM courtesy of the U.S. Geological Survey. ETOPO1 courtesy of NOAA.
 - Leaflet、Lucide、Manrope 和 Newsreader 均随站点提供。许可文件位于 `assets/*-LICENSE.txt`。
