@@ -42,7 +42,7 @@ const types = [
 const topics = {
   sea: ["海岸与滨水", "Coast & waterfront"],
   walk: ["徒步", "Hiking"],
-  cotswolds: ["科茨沃尔德", "Cotswolds"],
+  cotswolds: ["Cotswolds", "Cotswolds", "科茨沃尔德"],
 };
 const priority = [
   ["高", "High"],
@@ -101,9 +101,15 @@ function refreshData() {
 const byId = (id) =>
   places.find((p) => p.id == id) || db.items.find((p) => p.id == id);
 const visits = (id) => trips.filter((r) => r.places.includes(id));
-const title = (p) => esc(en ? p.en : p.zh);
-const subtitle = (p) => esc(en ? p.zh : p.en);
-const loc = (p) => tr(regions[p.region]);
+// Chinese aliases are for search only. Older backups may lack an English name.
+const hasHan = (text) => /\p{Script=Han}/u.test(text ?? "");
+const placeName = (p) => (p.en && !hasHan(p.en) ? p.en : "Unnamed place");
+const title = (p) => esc(placeName(p));
+const loc = (p) => regions[p.region][1];
+// Keep personal text intact when displaying the English interface.
+const hiddenText = (text) => en && hasHan(text);
+const personalText = (text) =>
+  hiddenText(text) ? "Available in ZH" : esc(text);
 const placeDate = (r) =>
   r.start.replaceAll("-", ".") +
   (r.start === r.end ? "" : " – " + r.end.replaceAll("-", "."));
@@ -120,7 +126,7 @@ const opts = (items, value) =>
         `<option value="${id}" ${String(value) === String(id) ? "selected" : ""}>${esc(name)}</option>`,
     )
     .join("");
-const regOpts = () => Object.entries(regions).map(([k, v]) => [k, tr(v)]);
+const regOpts = () => Object.entries(regions).map(([k, v]) => [k, v[1]]);
 const catOpts = () => types.map((a, i) => [i, tr(a)]);
 const yrOpts = () => [
   ["", t("全部年份", "All years")],
@@ -168,7 +174,7 @@ function filter() {
 }
 function header() {
   document.documentElement.lang = t("zh-CN", "en");
-  document.title = t("英国足迹", "United Kingdom") + " · Travel Atlas";
+  document.title = "United Kingdom · Travel Atlas";
   const tabs = [
     ["map", "map", "足迹地图", "Map"],
     ["journal", "book-open", "旅行时间轴", "Journal"],
@@ -178,11 +184,11 @@ function header() {
   $("header").innerHTML =
     `<button class="brand" data-action="home"><img src="assets/compass.svg" alt="">Travel Atlas</button>
  <nav>${tabs.map(([id, ic, a, b]) => `<button data-view="${id}" aria-pressed="${id === view}">${icon(ic)}${t(a, b)}</button>`).join("")}</nav>
- <div class="end"><button data-action="lang" class="lang">${icon("globe", 17)}${t("EN", "中文")}</button><i></i>${btn("settings", "settings", t("档案设置与备份", "Settings & backups"))}</div>`;
+ <div class="end"><button data-action="lang" class="lang" aria-label="${t("切换至英文", "Switch to Chinese")}">${icon("globe", 17)}${t("EN", "ZH")}</button><i></i>${btn("settings", "settings", t("档案设置与备份", "Settings & backups"))}</div>`;
 }
 function sidebar() {
   $("#intro").innerHTML =
-    `<div class="art"></div><div class="eyebrow">${t("UNITED KINGDOM", "TRAVEL ATLAS · UK")}</div><h1>${t("英国足迹", "United Kingdom")}</h1>
+    `<div class="art"></div><div class="eyebrow">${t("旅行足迹", "TRAVEL ATLAS · UK")}</div><h1>United Kingdom</h1>
  <div class="metrics">${[
    [places.length, "目的地", "Places"],
    [trips.length, "次旅行", "Trips"],
@@ -216,7 +222,7 @@ function sidebar() {
 }
 function row(p) {
   return `<button class="row ${p.id == selected ? "chosen" : ""}" data-place="${p.id}">
- ${thumb(p)}<span class="summary"><b>${title(p)}</b><span class="other">${subtitle(p)}</span>
+ ${thumb(p)}<span class="summary"><b>${title(p)}</b>
  <span class="meta"><span style="color:${color(p)}">${icon(glyph(p), 14)}${tr(types[p.type])}</span><em>·</em>${loc(p)}</span></span>${icon("chevron-right", 17)}</button>`;
 }
 function update(fit = false) {
@@ -311,8 +317,8 @@ function mapUI() {
     applyFilters();
   };
   $("#controls").innerHTML =
-    `<button data-action="center" class="north" title="${t("回到英国", "Recenter")}">N<svg viewBox="0 0 26 34" width="25" height="32"><path fill="#274c47" d="M13 1 2 32 13 25Z"/><path stroke="#274c47" stroke-width="1.3" fill="#fff" d="M13 3 24 32 13 25Z"/></svg></button>
- <div class="zoom">${btn("expand", document.body.classList.contains("wide") ? "minimize" : "maximize", t("切换大地图", "Expand / restore"))}${btn("center", "locate", t("回到英国", "Recenter"))}<div>${btn("in", "plus", t("放大", "Zoom in"))}${btn("out", "minus", t("缩小", "Zoom out"))}</div></div>`;
+    `<button data-action="center" class="north" title="${t("返回全图", "Recenter")}">N<svg viewBox="0 0 26 34" width="25" height="32"><path fill="#274c47" d="M13 1 2 32 13 25Z"/><path stroke="#274c47" stroke-width="1.3" fill="#fff" d="M13 3 24 32 13 25Z"/></svg></button>
+ <div class="zoom">${btn("expand", document.body.classList.contains("wide") ? "minimize" : "maximize", t("切换大地图", "Expand / restore"))}${btn("center", "locate", t("返回全图", "Recenter"))}<div>${btn("in", "plus", t("放大", "Zoom in"))}${btn("out", "minus", t("缩小", "Zoom out"))}</div></div>`;
   $("#key").innerHTML = types
     .map(
       (a, i) =>
@@ -425,12 +431,12 @@ function markers() {
       plan = !visits(p.id).length;
     const html = `<span style="--c:${color(p)}" class="pin ${p.id == selected ? "focus" : ""} ${plan ? "plan" : ""}">${icon(plan ? "bookmark" : glyph(p), 18)}${n > 1 ? "<sup>" + n + "</sup>" : ""}</span>`;
     const marker = L.marker(p.point, {
-      title: p.en,
-      alt: p.en,
+      title: placeName(p),
+      alt: placeName(p),
       icon: L.divIcon({ className: "pinbox", html, iconSize: [34, 34] }),
     }).addTo(pins);
     marker.getElement().dataset.marker = p.id;
-    marker.getElement().setAttribute("aria-label", p.en);
+    marker.getElement().setAttribute("aria-label", placeName(p));
     marker.bindTooltip(list.map((p) => title(p)).join(" · "), {
       direction: "top",
       offset: [0, -20],
@@ -473,8 +479,11 @@ function markers() {
       )
     )
       continue;
-    const name = esc(p.en),
-      w = Math.min(195, p.en.length * (bounds.width < 520 ? 6.4 : 7.5) + 11),
+    const name = title(p),
+      w = Math.min(
+        195,
+        placeName(p).length * (bounds.width < 520 ? 6.4 : 7.5) + 11,
+      ),
       sign = [17, 11, 26, 34, 42].includes(p.id) ? -1 : 1;
     if (!label(p.point, name, "town strong", w, sign * (w / 2 + 23), 2))
       label(p.point, name, "town strong", w, -sign * (w / 2 + 23), 2);
@@ -523,7 +532,7 @@ function source(p) {
   const c = CREDITS[p.id];
   return !c
     ? ""
-    : `<a rel="noopener noreferrer" target="_blank" href="${esc(c[0])}">${esc(c[1])}</a> · <a rel="noopener noreferrer" target="_blank" href="${esc(c[3])}">${esc(c[2])}</a>`;
+    : `<a rel="noopener noreferrer" target="_blank" href="${esc(c[0])}">${en && c[1] === "瑞丽江的河水" ? "Ruilijiang de Heshui" : esc(c[1])}</a> · <a rel="noopener noreferrer" target="_blank" href="${esc(c[3])}">${esc(c[2])}</a>`;
 }
 
 // Integer arithmetic preserves zero scores and rounds once at the very end.
@@ -578,7 +587,7 @@ function detail(p) {
   }
   openDialog(
     title(p),
-    `<div class="subtitle">${subtitle(p)} · ${loc(p)}</div>
+    `<div class="subtitle">${loc(p)}</div>
  ${CREDITS[p.id] ? `<figure>${thumb(p)}<figcaption>${t("地点配图", "Illustrative photo")} · ${source(p)}</figcaption></figure>` : ""}
  <div class="tags">${[tr(types[p.type]), ...p.tags.map((k) => tr(topics[k]))].map((s) => "<span>" + s + "</span>").join("")}</div>
  ${p.note ? "<blockquote>" + tr(p.note) + "</blockquote>" : ""}
@@ -588,7 +597,7 @@ function detail(p) {
    .reverse()
    .map(
      (r) => `<article><strong>${placeDate(r)}</strong>
- <p>${tripLinks(r)}</p>${db.notes[p.id + "-" + r.id] ? '<p class="note">' + esc(db.notes[p.id + "-" + r.id]) + "</p>" : ""}
+ <p>${tripLinks(r)}</p>${db.notes[p.id + "-" + r.id] ? '<p class="note">' + personalText(db.notes[p.id + "-" + r.id]) + "</p>" : ""}
  <button class="score" data-score="${p.id}-${r.id}">${icon("notebook-pen")}${t("体验与日记", "Visit & diary")}<b>${badge(p.id + "-" + r.id, 8)}</b>${icon("pencil", 15)}</button></article>`,
    )
    .join("")}
@@ -641,7 +650,9 @@ function scoreForm(id) {
  <form id="scoreForm">${RUBRIC[kind].map(([zh, eng, w], i) => `<label class="criterion">${t(zh, eng)} <small>${w}%</small><input type="number" min="0" max="100" step="1" placeholder="N/A" value="${db.scores[id]?.[i] ?? ""}"></label>`).join("")}
  ${
    rid
-     ? `<label>${t("私人日记", "Private diary")}<textarea maxlength="6000" rows="3">${esc(db.notes[id])}</textarea></label>`
+     ? hiddenText(db.notes[id])
+       ? "<p>Switch to ZH to read or edit this diary entry.</p>"
+       : `<label>${t("私人日记", "Private diary")}<textarea maxlength="6000" rows="3">${esc(db.notes[id])}</textarea></label>`
      : field(
          "return",
          t("愿意再去吗", "Would you return?"),
@@ -660,8 +671,10 @@ function scoreForm(id) {
     db.scores[id] = all("#scoreForm input").map((i) =>
       i.value === "" ? null : i.valueAsNumber,
     );
-    if (rid) db.notes[id] = $("textarea").value.trim();
-    else (db.intent ??= {})[id] = new FormData(e.target).get("return");
+    if (rid) {
+      if ($("#scoreForm textarea"))
+        db.notes[id] = $("#scoreForm textarea").value.trim();
+    } else (db.intent ??= {})[id] = new FormData(e.target).get("return");
     save();
     if (view !== "map") pages();
     detail(p);
@@ -701,7 +714,7 @@ function pages() {
             const notes = r.places
               .map((i) => db.notes[i + "-" + r.id])
               .filter(Boolean);
-            return `<article><button data-place="${cover.id}">${thumb(cover)}</button><div><small>${placeDate(r)}</small><h3>${tripLinks(r)}</h3>${notes.map((n) => '<p class="note">' + esc(n) + "</p>").join("")}</div></article>`;
+            return `<article><button data-place="${cover.id}">${thumb(cover)}</button><div><small>${placeDate(r)}</small><h3>${tripLinks(r)}</h3>${notes.map((n) => '<p class="note">' + personalText(n) + "</p>").join("")}</div></article>`;
           })
           .join("")}</div></section>`;
       })
@@ -719,7 +732,7 @@ function pages() {
           .map(
             (
               p,
-            ) => `<article class="wish"><div><h3>${title(p)}</h3>${loc(p)} · ${tr(priority[p.priority])} · ${esc(p.season)}<p>${esc(p.why)}</p></div>
+            ) => `<article class="wish"><div><h3>${title(p)}</h3>${loc(p)} · ${tr(priority[p.priority])} · ${personalText(p.season)}<p>${personalText(p.why)}</p></div>
   <button class="link" data-edit="${p.id}">${t("编辑 / 记为到访", "Edit / mark visited")}${icon("chevron-right")}</button></article>`,
           )
           .join("")
@@ -763,7 +776,7 @@ function stats() {
  <p class="fine">${t("按记录归组估算行程，每个地点仅在首次出现的年份计入新增。", "Trip groupings are estimates. Places count as new in the first year on record.")}</p></section>
  <section><h2>${t("目的地类型", "Destination mix")}</h2>${distribution.map(([v, n, c]) => bar(v, n, distribution[0][1], c)).join("")}
  <p class="fine">${t("按主分类去重。海岸与滨水主题跨分类共", "Unique places by primary category. Coast and waterfront tags across categories — ")}${places.filter((p) => p.tags.includes("sea")).length}${t(" 条。", " places.")}</p></section></div>
- <div class="ranking"><h2>${t("同类目的地排名", "Destination rankings")}</h2>${dropdown("statType", "star", catOpts(), statType)}${dropdown("statRegion", "map-pin", [["", t("全英国", "United Kingdom")], ...regOpts()], statRegion)}</div>
+ <div class="ranking"><h2>${t("同类目的地排名", "Destination rankings")}</h2>${dropdown("statType", "star", catOpts(), statType)}${dropdown("statRegion", "map-pin", [["", "United Kingdom"], ...regOpts()], statRegion)}</div>
  ${ranking.length ? ranking.map(({ p, score, weight, grade }) => `<button class="score" data-place="${p.id}">#${ranking.findIndex((x) => x.score === score) + 1}　${title(p)}<b>${score.toFixed(1)} ${grade} · ${weight}%</b></button>`).join("") : `<p>${t("这个分类暂无覆盖率达到 80% 的评分。可从地点详情开始打分。", "No ratings with at least 80% coverage here yet. Rate a place from its details.")}</p>`}`;
   $("#statType").onchange = (e) => {
     statType = e.target.value;
@@ -777,7 +790,9 @@ function stats() {
 
 function editWish(p = {}) {
   const input = (key, label, value = "", props = "") =>
-    `<label>${label}<input name="${key}" value="${esc(value)}" ${props}></label>`;
+    hiddenText(value)
+      ? `<label>${label}<input value="Available in ZH" disabled></label>`
+      : `<label>${label}<input name="${key}" value="${esc(value)}" ${props}></label>`;
   const today = new Date(),
     local = new Date(+today - today.getTimezoneOffset() * 60000)
       .toISOString()
@@ -785,7 +800,7 @@ function editWish(p = {}) {
   openDialog(
     p.id ? title(p) : t("添加地点", "Add a place"),
     `<form id="wishForm">
- ${input("zh", "中文名", p.zh, 'maxlength="100"')}${input("en", "English name", p.en, 'maxlength="100"')}
+ ${input("en", t("英文地名", "English name"), hasHan(p.en) ? "" : p.en, 'maxlength="100" required')}
  <div class="pair">${field("region", t("地区", "Nation"), regOpts(), p.region)}${field("type", t("分类", "Category"), catOpts(), p.type)}</div>
  <div class="pair">${field(
    "priority",
@@ -811,23 +826,22 @@ function editWish(p = {}) {
   $("#wishForm").onsubmit = (e) => {
     e.preventDefault();
     const o = Object.fromEntries(new FormData(e.target));
-    o.zh = o.zh.trim();
+    o.season ??= p.season;
+    o.why ??= p.why;
     o.en = o.en.trim();
-    if (!o.zh && !o.en) return notify(t("请填写地点名称", "Enter a name"));
+    if (!o.en || hasHan(o.en))
+      return notify(t("请填写英文地名", "Enter a place name in English"));
     if ((o.date || o.lat || o.lon) && (!o.lat || !o.lon))
       return notify(t("请填写一对坐标", "Enter both coordinates"));
     if (
       [...PLACES, ...db.items].some(
-        (a) =>
-          p.id !== a.id &&
-          (a.en.toLowerCase() === o.en.toLowerCase() || a.zh === o.zh),
+        (a) => p.id !== a.id && a.en.toLowerCase() === o.en.toLowerCase(),
       )
     )
       return notify(t("档案中已有这个地点", "Place already in atlas"));
     const item = {
       ...o,
-      zh: o.zh || o.en,
-      en: o.en || o.zh,
+      zh: p.zh || o.en,
       id: p.id || Date.now(),
       type: +o.type,
       priority: +o.priority,
@@ -849,7 +863,7 @@ function editWish(p = {}) {
 function settings() {
   openDialog(
     t("档案设置", "Atlas settings"),
-    `<h3>${t("英国篇 · 个人旅行档案", "Personal Travel Atlas · UK")}</h3>
+    `<h3>${t("个人旅行档案 · UK", "Personal Travel Atlas · UK")}</h3>
  <p>${t("按历史记录归组，路线与独立地点分别收录，重访只计一个目的地。底图与配图均存放在站内。", "Grouped from historic records. Routes and landmarks have separate entries and repeat visits count as one place. Map and imagery are bundled locally.")}</p>
  <p class="fine">${t("日记、评分与新增地点仅在此浏览器保存。清理浏览器或更换设备前请备份。导入会替换本机补充记录。", "Notes, scores and added places stay in this browser. Back up before clearing storage or switching devices. Import replaces local edits.")}</p>
  ${unavailable ? t("当前浏览器无法保存", "Browser storage unavailable") : ""}
@@ -966,6 +980,8 @@ const actions = {
   },
   lang: () => {
     en = !en;
+    if (hiddenText(q)) q = "";
+    $("#toast").classList.remove("show");
     try {
       localStorage.setItem("atlas.lang", en ? "en" : "zh");
     } catch {}
