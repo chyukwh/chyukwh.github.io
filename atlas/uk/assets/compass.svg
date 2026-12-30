@@ -1,8 +1,0 @@
-<svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
-<g transform="rotate(26 25 25)">
-<circle cx="25" cy="25" r="18.8" fill="#fffdf7" stroke="#16554c" stroke-width="1.8"/>
-<path d="M25 0 29 20 47 25 29 29 25 50 21 29 3 25 21 21Z" fill="#17564b"/>
-<path d="M25 4V25L21 21ZM25 46V25L29 29ZM7 25H25L21 29ZM43 25H25L29 21Z" fill="#eeeadd"/>
-<path d="M25 0 29 20 25 25 21 21Z" fill="#d57945"/>
-<circle cx="25" cy="25" r="2.7" fill="#fffdf7" stroke="#17564b"/>
-</g></svg>
